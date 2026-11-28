@@ -15,3 +15,7 @@ test_report.html
 # Environment variables and secrets
 .env
 .env.*
+
+# DuckDB database files
+*.duckdb
+*.duckdb.wal
