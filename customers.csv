@@ -1,0 +1,6 @@
+customer_id,name,email,status
+101,John,john@test.com,Active
+102,Sarah,sarah@test.com,Active
+103,Mike,,Inactive
+103,Mike,mike@test.com,Active
+104,Emma,emma@test.com,Unknown

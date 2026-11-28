@@ -1,0 +1,17 @@
+# Python virtual environment
+.venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Pytest cache
+.pytest_cache/
+
+# Generated test reports
+test_results.xml
+test_report.html
+
+# Environment variables and secrets
+.env
+.env.*
