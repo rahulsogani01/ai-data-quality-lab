@@ -45,3 +45,45 @@ def find_missing_bookings(con, source_table, target_table):
         ORDER BY s.BOOKING_ID
     """
     return con.execute(query).fetchall()
+
+def find_duplicate_bookings(con, table_name):
+    query = f"""
+        SELECT BOOKING_ID, COUNT(*) as duplicate_count
+        FROM {table_name}
+        GROUP BY BOOKING_ID
+        HAVING COUNT(*) > 1
+        ORDER BY BOOKING_ID
+    """
+    return con.execute(query).fetchall()
+
+
+def find_null_values(con, table_name, column_name):
+    query = f"""
+        SELECT *
+        FROM {table_name}
+        WHERE {column_name} IS NULL
+    """
+    return con.execute(query).fetchall()
+
+def find_invalid_booking_status(con, table_name):
+    valid_statuses = ['CONFIRMED', 'CANCELLED']
+    query = f"""
+        SELECT *
+        FROM {table_name}
+        WHERE STATUS NOT IN ({', '.join(f"'{status}'" for status in valid_statuses)})
+        or STATUS IS NULL
+    """
+    return con.execute(query).fetchall()
+
+def find_invalid_booking_revenue(con, table_name):
+    query = f"""
+        SELECT *
+        FROM {table_name}
+        WHERE
+            (STATUS = 'CONFIRMED'
+             AND (REVENUE < 0 OR REVENUE IS NULL))
+        OR
+            (STATUS = 'CANCELLED'
+             AND (REVENUE > 0 OR REVENUE IS NULL))
+    """
+    return con.execute(query).fetchall()
