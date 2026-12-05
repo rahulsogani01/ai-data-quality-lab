@@ -1,9 +1,14 @@
-
-
 import pytest
 import duckdb
-from database_quality_rules import (get_record_count,find_duplicate_bookings)
 
+
+from database_quality_rules import (
+    get_record_count,
+    find_duplicate_bookings,
+    find_null_values,
+    find_invalid_booking_status,
+    find_invalid_booking_revenue
+)
 
 @pytest.fixture
 def db_connection():
@@ -24,6 +29,116 @@ def db_connection():
     con.close()
 
 
+
+@pytest.mark.parametrize(
+    "booking_status_revenue,expected_result",
+    [
+        ([("CONFIRMED", 100), ("CANCELLED", -50)],0),
+        ([("CONFIRMED", -50), ("CANCELLED", 100)],2),
+        ([("CONFIRMED", 0), ("CANCELLED", -50)],0),
+        ([("CONFIRMED", 100), ("CANCELLED", 0)],0),
+        ([("CONFIRMED", None), ("CANCELLED", -50)],1),
+        ([("CONFIRMED", 100), ("CANCELLED", None)],1),
+        ([("CONFIRMED", -100), ("CANCELLED", None)],2),
+        ([],0),
+        ([("CONFIRMED", -100)],1),
+        ([("CANCELLED", 50)],1),
+        ([("CONFIRMED", -0.01), ("CANCELLED", 0.01)],2)
+    ]
+)
+
+
+def test_invalid_booking_revenue_parameterised(
+    db_connection, booking_status_revenue, expected_result
+):
+    # Arrange
+    for status, revenue in booking_status_revenue:
+        db_connection.execute(
+            "INSERT INTO SOURCE_BOOKING (STATUS, REVENUE) VALUES (?, ?)",
+            [status, revenue]
+        )
+
+    # Act
+    invalid_status_revenue = find_invalid_booking_revenue(
+        db_connection, "SOURCE_BOOKING"
+    )
+
+    # Assert
+    assert len(invalid_status_revenue) == expected_result, (
+        f"Expected invalid count: {expected_result}, "
+        f"but got: {len(invalid_status_revenue)}"
+    )
+
+
+
+@pytest.mark.parametrize(
+    "booking_statuses, expected_invalid_count",
+    [
+        ([], 0),
+        (['CONFIRMED', 'CANCELLED'], 0),
+        (['CONFIRMED', 'INVALID', 'CANCELLED'], 1),
+        ([" "], 1),
+        ([None],1),
+        ([" CONFIRMED", "CANCELLED "], 2),
+        (["confirmed", "cancelled"], 2),
+        (["confirm", "can"], 2),
+        (["Test", "Test1"], 2),
+        (["1", "0"], 2),
+        (["Confirmed", "Cancelled"], 2),
+        ([""], 1),
+        (["CONFIRMED", None], 1)
+    ]
+)
+
+def test_invalid_booking_status_parameterised(db_connection, booking_statuses, expected_invalid_count):
+    # Arrange
+    for status in booking_statuses:
+        db_connection.execute(
+            "INSERT INTO SOURCE_BOOKING (STATUS) VALUES (?)",
+            [status]
+        )
+
+    # Act
+    invalid_values = find_invalid_booking_status(db_connection, "SOURCE_BOOKING")
+
+    # Assert
+    assert len(invalid_values) == expected_invalid_count, (
+        f"Expected invalid count: {expected_invalid_count}, but got: {len(invalid_values)}"
+    )
+
+
+@pytest.mark.parametrize(
+    "booking_ids, expected_null_count",
+    [
+        ([], 0),
+        ([101, 102, 103], 0),
+        ([101, None, None], 2),
+        ([101, None, 101], 1),
+        ([None, None, None], 3),
+        ([101, 0, 102], 0)
+    ]
+)
+
+
+def test_null_booking_ids_parameterised(db_connection, booking_ids, expected_null_count):
+    # Arrange
+    for booking_id in booking_ids:
+        db_connection.execute(
+            "INSERT INTO SOURCE_BOOKING (BOOKING_ID) VALUES (?)",
+            [booking_id]
+        )
+
+    # Act
+    null_values = find_null_values(db_connection, "SOURCE_BOOKING", "BOOKING_ID")
+
+    # Assert
+    assert len(null_values) == expected_null_count, (
+        f"Expected null count: {expected_null_count}, but got: {len(null_values)}"
+    )
+
+
+
+
 def test_empty_booking_table(db_connection):
     record_count = get_record_count(db_connection, "SOURCE_BOOKING")
     assert record_count == 0, f"Expected 0 records in SOURCE_BOOKING, but got {record_count}"
@@ -40,31 +155,6 @@ def test_booking_record_count(db_connection):
     record_count = get_record_count(db_connection, "SOURCE_BOOKING")
     assert record_count == 5, f"Expected 5 records in SOURCE_BOOKING, but got {record_count}"
 
-# def test_duplicate_bookings(db_connection):
-#     db_connection.execute("""
-#         INSERT INTO SOURCE_BOOKING (BOOKING_ID, CUSTOMER_ID, BOOKING_DATE, REVENUE, STATUS) VALUES
-#             (101, 1, '2023-01-01', 100.00, 'CONFIRMED'),
-#             (102, 2, '2023-01-02', 200.00, 'CANCELLED'),
-#             (102, 2, '2023-01-02', 200.00, 'CANCELLED'), -- Duplicate
-#             (103, 3, '2023-01-03', 150.00, 'CONFIRMED'),
-#             (104, 4, '2023-01-04', 300.00, 'PENDING'),
-#             (105, 5, '2023-01-05', 250.00, 'CONFIRMED')
-#     """)
-#     duplicates = find_duplicate_bookings(db_connection, "SOURCE_BOOKING")
-#     expected_duplicates = [(102, 2)]
-#     assert duplicates == expected_duplicates, f"Expected duplicates: {expected_duplicates}, but got: {duplicates}"
-# def test_no_duplicate_bookings(db_connection):
-#     db_connection.execute("""
-#         INSERT INTO SOURCE_BOOKING (BOOKING_ID, CUSTOMER_ID, BOOKING_DATE, REVENUE, STATUS) VALUES
-#             (101, 1, '2023-01-01', 100.00, 'CONFIRMED'),
-#             (102, 2, '2023-01-02', 200.00, 'CANCELLED'),
-#             (103, 3, '2023-01-03', 150.00, 'CONFIRMED'),
-#             (104, 4, '2023-01-04', 300.00, 'PENDING'),
-#             (105, 5, '2023-01-05', 250.00, 'CONFIRMED')
-#     """)
-#     duplicates = find_duplicate_bookings(db_connection, "SOURCE_BOOKING")
-#     expected_duplicates = []
-#     assert duplicates == expected_duplicates, f"Expected no duplicates, but got: {duplicates}"
 
 @pytest.mark.parametrize(
     "booking_ids, expected_duplicates",
@@ -87,11 +177,13 @@ def test_duplicate_bookings_parameterised(
             [booking_id]
         )
 
-    # Act
-    # Write your validation function call here
-    duplicates = find_duplicate_bookings(db_connection, "SOURCE_BOOKING")
+        # Act
+    duplicates = find_duplicate_bookings(
+        db_connection, "SOURCE_BOOKING"
+    )
 
     # Assert
-    # Write your assertion here
     assert sorted(duplicates) == sorted(expected_duplicates), (
-        f"Expected duplicates: {expected_duplicates}," f"but got: {duplicates}")
+        f"Expected duplicates: {expected_duplicates}, "
+        f"but got: {duplicates}"
+    )
