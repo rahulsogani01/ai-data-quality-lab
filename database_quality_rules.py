@@ -87,3 +87,14 @@ def find_invalid_booking_revenue(con, table_name):
              AND (REVENUE > 0 OR REVENUE IS NULL))
     """
     return con.execute(query).fetchall()
+
+def find_additional_bookings(con, source_table, target_table):
+    query = f"""
+        SELECT t.BOOKING_ID
+        FROM {target_table} t
+        LEFT JOIN {source_table} s
+            ON t.BOOKING_ID = s.BOOKING_ID
+        WHERE s.BOOKING_ID IS NULL
+        ORDER BY t.BOOKING_ID
+    """
+    return con.execute(query).fetchall()

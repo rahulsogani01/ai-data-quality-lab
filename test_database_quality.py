@@ -7,7 +7,9 @@ from database_quality_rules import (
     find_duplicate_bookings,
     find_null_values,
     find_invalid_booking_status,
-    find_invalid_booking_revenue
+    find_invalid_booking_revenue,
+    find_missing_bookings,
+    find_additional_bookings
 )
 
 @pytest.fixture
@@ -16,6 +18,17 @@ def db_connection():
 
     con.execute("""
         CREATE TABLE SOURCE_BOOKING (
+            BOOKING_ID INTEGER,
+            CUSTOMER_ID INTEGER,
+            BOOKING_DATE DATE,
+            REVENUE DECIMAL(10,2),
+            STATUS VARCHAR
+        )
+    """
+    )
+    con.execute("""
+
+        CREATE TABLE TARGET_BOOKING (
             BOOKING_ID INTEGER,
             CUSTOMER_ID INTEGER,
             BOOKING_DATE DATE,
@@ -176,8 +189,7 @@ def test_duplicate_bookings_parameterised(
             "INSERT INTO SOURCE_BOOKING (BOOKING_ID) VALUES (?)",
             [booking_id]
         )
-
-        # Act
+    # Act
     duplicates = find_duplicate_bookings(
         db_connection, "SOURCE_BOOKING"
     )
@@ -186,4 +198,122 @@ def test_duplicate_bookings_parameterised(
     assert sorted(duplicates) == sorted(expected_duplicates), (
         f"Expected duplicates: {expected_duplicates}, "
         f"but got: {duplicates}"
+    )
+
+@pytest.mark.parametrize(
+    "source_booking_ids,target_booking_ids,expected_match",
+    [
+        ([], [], True),
+        ([101, 102,103], [101, 102], False),
+        ([101, 102], [101, 102], True),
+        ([101, 102], [101, 102 ,103], False),
+        ([101, 102], [], False),
+        ([101, 102], [103, 104], True),
+        ([], [101, 102], False)
+    ]
+)
+def test_source_target_record_count(db_connection, source_booking_ids, target_booking_ids, expected_match):
+    # Arrange
+    for booking_id in source_booking_ids:
+        db_connection.execute(
+            "INSERT INTO SOURCE_BOOKING (BOOKING_ID) VALUES (?)",
+            [booking_id]
+        )
+    for booking_id in target_booking_ids:
+        db_connection.execute(
+            "INSERT INTO TARGET_BOOKING (BOOKING_ID) VALUES (?)",
+            [booking_id]
+        )
+
+    # Act
+    source_count = get_record_count(db_connection, "SOURCE_BOOKING")
+    target_count = get_record_count(db_connection, "TARGET_BOOKING")
+
+
+    
+    actual_match = (source_count == target_count)
+
+    # Assert
+ # Assert
+    assert actual_match == expected_match, (
+        f"Expected match: {expected_match}, "
+        f"but got: {actual_match}. "
+        f"Source count: {source_count}, "
+        f"Target count: {target_count}"
+    )
+
+@pytest.mark.parametrize(
+    "source_bookings,target_bookings,expected_missing_bookings",
+    [
+        ([], [], []),
+        ([101, 102], [101, 102], []),
+        ([101, 102, 103], [101, 102], [(103,)]),
+        ([101, 102, 103], [101], [(102,), (103,)]),
+        ([101, 102], [], [(101,), (102,)]),
+        ([], [101, 102], []),
+        ([101, 102], [103, 104], [(101,), (102,)]),
+        ([101, 102], [101, 102, 103], [])
+    ]
+)
+def test_find_missing_bookings(db_connection, source_bookings, target_bookings, expected_missing_bookings):
+    # Arrange
+    for booking_id in source_bookings:
+        db_connection.execute(
+            "INSERT INTO SOURCE_BOOKING (BOOKING_ID) VALUES (?)",
+            [booking_id]
+        )
+
+    for booking_id in target_bookings:
+        db_connection.execute(
+            "INSERT INTO TARGET_BOOKING (BOOKING_ID) VALUES (?)",
+            [booking_id]
+        )
+
+    # Act
+    missing_bookings = find_missing_bookings(
+        db_connection, "SOURCE_BOOKING", "TARGET_BOOKING"
+    )
+
+    # Assert
+    assert sorted(missing_bookings) == sorted(expected_missing_bookings), (
+        f"Expected missing bookings: {expected_missing_bookings}, "
+        f"but got: {missing_bookings}"
+    )
+
+@pytest.mark.parametrize(
+    "source_bookings,target_bookings,expected_additional_bookings",
+    [
+        ([], [], []),
+        ([101, 102], [101, 102], []),
+        ([101, 102, 103], [101, 102], []),
+        ([101, 102, 103], [101], []),
+        ([101, 102], [], []),
+        ([], [101, 102], [(101,), (102,)]),
+        ([101, 102], [103, 104], [(103,), (104,)]),
+        ([101, 102], [101, 102, 103], [(103,)])
+    ]
+)
+def test_find_additional_bookings(db_connection, source_bookings, target_bookings, expected_additional_bookings):
+    # Arrange
+    for booking_id in source_bookings:
+        db_connection.execute(
+            "INSERT INTO SOURCE_BOOKING (BOOKING_ID) VALUES (?)",
+            [booking_id]
+        )
+
+    for booking_id in target_bookings:
+        db_connection.execute(
+            "INSERT INTO TARGET_BOOKING (BOOKING_ID) VALUES (?)",
+            [booking_id]
+        )
+
+    # Act
+    additional_bookings = find_additional_bookings(
+        db_connection, "SOURCE_BOOKING", "TARGET_BOOKING"
+    )
+
+    # Assert
+    assert sorted(additional_bookings) == sorted(expected_additional_bookings), (
+        f"Expected additional bookings: {expected_additional_bookings}, "
+        f"but got: {additional_bookings}"
     )
