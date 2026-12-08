@@ -9,8 +9,10 @@ from database_quality_rules import (
     find_invalid_booking_status,
     find_invalid_booking_revenue,
     find_missing_bookings,
-    find_additional_bookings
+    find_additional_bookings,
+    find_revenue_mismatches
 )
+from decimal import Decimal
 
 @pytest.fixture
 def db_connection():
@@ -317,3 +319,52 @@ def test_find_additional_bookings(db_connection, source_bookings, target_booking
         f"Expected additional bookings: {expected_additional_bookings}, "
         f"but got: {additional_bookings}"
     )
+
+@pytest.mark.parametrize(
+    "source_bookings,target_bookings,expected_mismatches",
+    [
+        ([(101,100)],[(101,100)],[]),
+        ([(101,100)],[(101,150)],[(101, 100, 150, 50)]),
+        ([(101,150)],[(101,100)],[(101, 150, 100, -50)]),
+        ([(101,None)],[(101,100)],[(101, None, 100, None)]),
+        ([(101,100)],[(101,None)],[(101, 100, None, None)]),
+        ([(101,None)],[(101,None)],[]),
+        ([(101,0)],	[(101,100)],[(101, 0, 100, 100)]),
+        ([(101,-100)],	[(101,-50)],	[(101, -100, -50, 50)]),
+        ([(101,Decimal("100.50"))],	[(101,Decimal("100.51"))],	[(101, Decimal("100.50"), Decimal("100.51"), Decimal("0.01"))]),
+        ([(101, 100), (102, 200)],[(101, 100), (102, None)],[(102, 200, None, None)]),
+        ([(101, 100)],[(101, 150), (102, 200)],[(101, 100, 150, 50)]),
+        ([(101, 100), (102, 200)],[(101, 150), (102, 150)],[(101, 100, 150, 50), (102, 200, 150, -50)]),
+        ([(101, 100), (102, 200)],[(101, 100)],[]),
+        ([],[],[])
+
+    ]
+)
+def test_find_revenue_mismatches(
+    db_connection,
+    source_bookings,
+    target_bookings,
+    expected_mismatches
+):
+    # Arrange
+    for booking in source_bookings:
+        db_connection.execute(
+            "INSERT INTO SOURCE_BOOKING (BOOKING_ID, REVENUE) VALUES (?, ?)",
+            booking
+        )
+
+    for booking in target_bookings:
+        db_connection.execute(
+            "INSERT INTO TARGET_BOOKING (BOOKING_ID, REVENUE) VALUES (?, ?)",
+            booking
+        )
+
+    # Act
+    actual_mismatches = find_revenue_mismatches(
+        db_connection,
+        "SOURCE_BOOKING",
+        "TARGET_BOOKING"
+    )
+
+    # Assert
+    assert actual_mismatches == expected_mismatches
