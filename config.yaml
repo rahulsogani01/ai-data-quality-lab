@@ -1,0 +1,19 @@
+source:
+  type: sqlserver
+  driver: "ODBC Driver 18 for SQL Server"
+  table: dbo.SOURCE_BOOKING
+
+target:
+  type: duckdb
+  database: data_quality.duckdb
+  table: TARGET_BOOKING
+
+reconciliation:
+  primary_key: BOOKING_ID
+  revenue_column: REVENUE
+  batch_size: 1000
+
+target:
+  type: duckdb
+  database: cross_database_quality.duckdb
+  table: TARGET_BOOKING

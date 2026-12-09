@@ -31,7 +31,7 @@ jobs:
 
       - name: Run automated data quality tests
         run: |
-          python -m pytest test_customers.py -v \
+          python -m pytest test_customers.py test_database_quality.py test_cross_database_reconciliation.py -v \
             --junitxml=test_results.xml \
             --html=test_report.html \
             --self-contained-html
