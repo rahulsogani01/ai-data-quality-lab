@@ -69,7 +69,7 @@ Allowed customer statuses:
 
 ## 6. Automated Test Coverage
 
-The framework contains 18 automated tests covering:
+The CSV validation framework contains 18 automated tests:
 
 - Positive data validation
 - Negative data validation
@@ -209,7 +209,6 @@ python -m pytest test_customers.py -v \
 
 ## 13. Future Enhancements
 
-- Database and SQL-based validation
 - Snowflake integration
 - dbt data quality testing
 - Pandas-based data processing
@@ -226,3 +225,86 @@ This is an independent learning and portfolio project
 using sample customer data. It demonstrates foundational
 quality engineering practices and is not a production-ready
 data quality platform.
+
+
+## Cross-Database Reconciliation Framework
+
+### Overview
+
+A configuration-driven Python framework for validating data migration
+between SQL Server and DuckDB.
+
+### Key Features
+
+- YAML-driven database and reconciliation configuration.
+- Environment-based credential management.
+- Transactional data transfer in batches of 1,000 records.
+- Source-to-target reconciliation of 10,000 booking records.
+- Six independent data quality validations.
+- Controlled defect injection and detection.
+- 43 parameterised pytest cases using monkeypatch.
+- CLI exit codes for pipeline integration.
+
+### Reconciliation Coverage
+
+| Validation | Automated Tests |
+|---|---:|
+| Record count | 6 |
+| Aggregate revenue | 9 |
+| Booking ID completeness | 8 |
+| Row-level revenue | 8 |
+| Duplicate booking IDs | 6 |
+| NULL booking IDs | 6 |
+| Total | 43 |
+
+### Architecture
+
+```mermaid
+flowchart TD
+    A[SQL Server Source] --> B[Python Batch Transfer]
+    B --> C[DuckDB Target]
+    A --> D[Reconciliation Engine]
+    C --> D
+    E[YAML Configuration] --> B
+    E --> D
+    D --> F[Validation Results]
+    F --> G[CLI Exit Code]
+    H[Pytest and Monkeypatch] --> D
+```
+
+### Execution
+
+```bash
+python cross_database_setup.py
+python cross_database_load.py
+python cross_database_reconciliation.py
+```
+
+### Automated Testing
+
+```bash
+python -m pytest test_cross_database_reconciliation.py -v
+```
+
+The automated tests validate reconciliation logic using simulated
+database responses without requiring live database connections.
+
+### Verified Results
+
+- Source records: 10,000
+- Target records: 10,000
+- Reconciled revenue: 2,340,000.00
+- Automated tests: 43 passed
+- Controlled defect scenarios: 6 verified
+- Successful reconciliation exit code: 0
+- Failed reconciliation exit code: 1
+
+### Limitations
+
+This is a local proof of concept using full-refresh data transfer.
+Production-scale processing, incremental loading and additional
+database adapters are outside the current scope.
+
+Defect injection must only be performed against test databases.
+Live execution requires a configured SQL Server source and local
+database credentials.
