@@ -113,6 +113,26 @@ if __name__ == "__main__":
         common_records = merged_df[merged_df["_merge"] == "both"]
         missing_booking =  missing_records["BOOKING_ID"]
         additional_booking = additional_records["BOOKING_ID"]
+        #revenue_comparison=common_records["REVENUE_source"] == common_records["REVENUE_target"]
+        source_revenue = common_records["REVENUE_source"]
+        target_revenue = common_records["REVENUE_target"]
+        values_equal = source_revenue.eq(target_revenue).fillna(False)
+        both_null = source_revenue.isna() & target_revenue.isna()
+        revenue_comparison = values_equal | both_null
+        revenue_mismatches = common_records[revenue_comparison == False]
+        revenue_discrepancies = revenue_mismatches[["BOOKING_ID", "REVENUE_source","REVENUE_target"]]
+
+
+        print (revenue_discrepancies)
+        print("Revenue Compare Outcome:",revenue_comparison.head())
+        print("Revenue Compare Shape:",revenue_comparison.shape)
+        revenue_counts = revenue_comparison.value_counts()
+
+        matching_count = revenue_counts.get(True, 0)
+        mismatching_count = revenue_counts.get(False, 0)
+
+        print("Matched count:", matching_count)
+        print("Mismatched count:", mismatching_count)
         # Print the three DataFrame shapes here
         print("Missing records:", missing_records.shape)
         print("Additional records:", additional_records.shape)
