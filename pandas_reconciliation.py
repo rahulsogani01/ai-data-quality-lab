@@ -76,6 +76,13 @@ def validate_primary_key(df, primary_key):
     else:
         return True
 
+def compare_column(source, target):
+    values_equal = source.eq(target).fillna(False)
+    both_null = source.isna() & target.isna()
+    comparison_result = values_equal | both_null
+    return comparison_result
+
+
 if __name__ == "__main__":
 
     # Step 1: Extract data
@@ -89,6 +96,7 @@ if __name__ == "__main__":
     # Step 3: Primary key validation
     source_valid = validate_primary_key(source_standardised, "BOOKING_ID")
     target_valid = validate_primary_key(target_standardised, "BOOKING_ID")
+
 
     print("Source primary key valid:", source_valid)
     print("Target primary key valid:", target_valid)
@@ -113,24 +121,17 @@ if __name__ == "__main__":
         common_records = merged_df[merged_df["_merge"] == "both"]
         missing_booking =  missing_records["BOOKING_ID"]
         additional_booking = additional_records["BOOKING_ID"]
-        #revenue_comparison=common_records["REVENUE_source"] == common_records["REVENUE_target"]
-        source_revenue = common_records["REVENUE_source"]
-        target_revenue = common_records["REVENUE_target"]
-        values_equal = source_revenue.eq(target_revenue).fillna(False)
-        both_null = source_revenue.isna() & target_revenue.isna()
-        revenue_comparison = values_equal | both_null
+        source = common_records["REVENUE_source"]
+        target = common_records["REVENUE_target"]
+        revenue_comparison = compare_column(source, target)
         revenue_mismatches = common_records[revenue_comparison == False]
         revenue_discrepancies = revenue_mismatches[["BOOKING_ID", "REVENUE_source","REVENUE_target"]]
-
-
         print (revenue_discrepancies)
         print("Revenue Compare Outcome:",revenue_comparison.head())
         print("Revenue Compare Shape:",revenue_comparison.shape)
         revenue_counts = revenue_comparison.value_counts()
-
         matching_count = revenue_counts.get(True, 0)
         mismatching_count = revenue_counts.get(False, 0)
-
         print("Matched count:", matching_count)
         print("Mismatched count:", mismatching_count)
         # Print the three DataFrame shapes here
